@@ -1,0 +1,37 @@
+# FastAPI and web server
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Deep Learning frameworks
+torch
+torchvision
+
+# Computer Vision
+opencv-python
+ultralytics
+supervision
+boxmot
+
+# Machine Learning
+scikit-learn
+numpy
+pandas
+
+# MoViNet for action recognition
+# movinets - needs to be installed separately from GitHub
+
+# Depth estimation (from depth_anything_v2)
+gradio_imageslider
+gradio==4.29.0
+matplotlib
+
+# Utility packages
+pyyaml
+requests
+tqdm
+pillow
+
+# Firebase
+firebase-admin
+google-cloud-storage

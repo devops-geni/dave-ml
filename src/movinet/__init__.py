@@ -1,0 +1,1 @@
+from .movinet import ActionDetector

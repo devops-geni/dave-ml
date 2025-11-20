@@ -1,0 +1,24 @@
+{
+    "INPUT_VIDEO_PATH": "/home/kyrylo/dev/temp/clip9.mp4",
+    "OUTPUT_DIRECTORY": "outputs",
+
+    "YOLO_VERSION": "l",
+    "YOLO_WEIGHTS_DIR": "models_weights/yolo_weights",
+
+    "MoViNet_CLS_PATH": "models_weights/movinet_weights/MoViNet_Cls_val_acc_0_7718.pth",
+    "MoViNet_LOC_PATH": "models_weights/movinet_weights/MoViNet_Loc_val_loss_0_0025.pth",
+
+    "DEPTH_ANYTHING_CHECKPOINT": "vits",
+    "DEPTH_ANYTHING_DIRECTORY": "models_weights/depth_anything_checkpoints",
+
+    "CLIP_LENGTH": 60,
+    "CLIP_OVERLAP": 0,
+    "AR_THRESHOLD": 0.7,
+    "NUM_PROCESSES": 2,
+    "GPU_NUMBER": 0,
+    "APPLY_FIELD_MASK": true,
+
+    "FIREBASE_ENABLED": true,
+    "FIREBASE_UPLOAD_ONLY_COMPLETED": true,
+    "FIREBASE_DELETE_LOCAL_AFTER_UPLOAD": false
+}

@@ -1,0 +1,66 @@
+# -------------------------
+# Environment / Secrets
+# -------------------------
+.env
+.env.bak
+.env.bak2
+
+# -------------------------
+# Python venv
+# -------------------------
+env/
+venv/
+.venv/
+.Python
+
+# -------------------------
+# Python cache
+# -------------------------
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# -------------------------
+# Logs
+# -------------------------
+*.log
+logs/
+server.log
+uwicorn.log
+gunicorn.log
+
+# -------------------------
+# Outputs / Temp Files
+# -------------------------
+outputs/
+temp_config_*.json
+*.tmp
+*.bak
+
+# -------------------------
+# Model Weights (optional)
+# comment out if you want to track small models
+# -------------------------
+models_weights/
+*.pt
+*.pth
+*.bin
+*.h5
+
+# -------------------------
+# Uploads (runtime)
+# -------------------------
+uploads/
+
+# -------------------------
+# Coverage / Test Artifacts
+# -------------------------
+.tox/
+.coverage
+.coverage.*
+.nosetests.xml
+coverage.xml
+*.cover
+htmlcov/
+.pytest_cache/_
