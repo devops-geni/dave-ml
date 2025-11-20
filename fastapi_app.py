@@ -413,15 +413,72 @@ async def process_video_get(json_path: str = None, background_tasks: BackgroundT
 
 @app.post("/")
 async def process_video_post(
+    request: Request,
     background_tasks: BackgroundTasks,
-    video: UploadFile = File(...),
-    config_overrides: str = None
+    video: Optional[UploadFile] = File(None),
+    config_overrides: str = None,
+    video_url: Optional[str] = None
 ):
-    """POST endpoint for processing uploaded video files"""
+    """POST endpoint for processing video
     
-    # Validate file type
-    if not video.content_type or not video.content_type.startswith('video/'):
-        raise HTTPException(status_code=400, detail="File must be a video")
+    Accepts either:
+    - Multipart file upload via `video`
+    - Or a direct URL via `video_url` (e.g., GCP bucket/object URL)
+    """
+    
+    # If JSON payload, extract fields when not provided via params/form
+    try:
+        if (not video_url or config_overrides is None) and request.headers.get("content-type", "").startswith("application/json"):
+            try:
+                body = await request.json()
+                if not video_url:
+                    video_url = body.get("video_url")
+                if config_overrides is None and "config_overrides" in body:
+                    # Accept both dict and string; store as string for downstream consistency
+                    co = body.get("config_overrides")
+                    config_overrides = json.dumps(co) if isinstance(co, (dict, list)) else co
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    # If a video URL is provided, schedule download + processing using existing flow
+    if video_url:
+        task_id = str(uuid.uuid4())
+        try:
+            # Seed job for tracking
+            config_path = 'configs.json'
+            try:
+                with open(config_path, 'r') as f:
+                    config = json.load(f)
+            except Exception:
+                config = {}
+            job_tracker.create_job(task_id, config)
+
+            # Legacy support
+            result[task_id] = {"status": "processing"}
+
+            # Kick off background download and processing
+            background_tasks.add_task(download_and_process, task_id, video_url, config_path, config_overrides)
+
+            system_logger.info(f"Created job {task_id} via POST / using video_url: {video_url}")
+            return {
+                "message": "Video URL accepted, download and processing started",
+                "task_id": task_id,
+                "status_url": f"/{task_id}/status",
+                "logs_url": f"/{task_id}/logs"
+            }
+        except Exception as e:
+            system_logger.error(f"Error creating job from video_url: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Error processing video URL: {str(e)}")
+
+    # Validate file type when using direct upload
+    if not video or not video.content_type or not video.content_type.startswith('video/'):
+        if video and (not video.content_type or not video.content_type.startswith('video/')):
+            raise HTTPException(status_code=400, detail="File must be a video")
+        # No video provided and no video_url path taken -> bad request
+        if not video:
+            raise HTTPException(status_code=400, detail="Either 'video' file or 'video_url' must be provided")
     
     # Create unique task ID
     task_id = str(uuid.uuid4())
@@ -432,7 +489,7 @@ async def process_video_post(
         uploads_dir.mkdir(exist_ok=True)
         
         # Save uploaded file with unique name
-        file_extension = Path(video.filename).suffix if video.filename else '.mp4'
+        file_extension = Path(video.filename).suffix if (video and video.filename) else '.mp4'
         video_filename = f"video_{task_id}{file_extension}"
         video_path = uploads_dir / video_filename
         
@@ -475,7 +532,11 @@ async def process_video_post(
         # Add the time-consuming task to the background
         background_tasks.add_task(process_video, task_id, config_path, str(video_path))
         
-        system_logger.info(f"Created job {task_id} via POST endpoint for video: {video.filename}")
+        try:
+            vname = video.filename if video else None
+        except Exception:
+            vname = None
+        system_logger.info(f"Created job {task_id} via POST endpoint for video: {vname}")
         
         return {
             "message": "Video upload successful, processing started",
