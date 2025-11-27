@@ -561,9 +561,10 @@ class FirebaseService:
             # Delete from Firestore
             self.db.collection('analysis_results').document(task_id).delete()
             
-            # Delete from Realtime Database if available
-            if hasattr(self, 'rtdb'):
-                self.rtdb.child('analysis_results').child(task_id).delete()
+            # Delete from Realtime Database if available (optional)
+            rtdb = getattr(self, 'rtdb', None)
+            if rtdb is not None:
+                rtdb.child('analysis_results').child(task_id).delete()
             
             logger.info(f"Analysis results deleted for task {task_id}")
             return True
