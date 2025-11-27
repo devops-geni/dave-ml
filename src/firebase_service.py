@@ -515,9 +515,10 @@ class FirebaseService:
             if doc.exists:
                 return doc.to_dict()
             
-            # Try Realtime Database if available
-            if hasattr(self, 'rtdb'):
-                rtdb_data = self.rtdb.child('analysis_results').child(task_id).get()
+            # Try Realtime Database if available (optional)
+            rtdb = getattr(self, 'rtdb', None)
+            if rtdb is not None:
+                rtdb_data = rtdb.child('analysis_results').child(task_id).get()
                 if rtdb_data:
                     return rtdb_data
             
