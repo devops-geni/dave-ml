@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Tuple
 from datetime import datetime
-
+from datetime import timedelta
 import cv2
 
 try:
@@ -62,6 +62,9 @@ class FirebaseService:
         storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
         database_url = os.getenv('FIREBASE_DATABASE_URL')
         
+        # Log the configuration being used (without sensitive data)
+        logger.info(f"Firebase config - Project: {project_id}, Bucket: {storage_bucket}, DB URL: {database_url}")
+        
         # Validate required environment variables
         if not all([project_id, private_key_id, private_key, client_email, client_id, storage_bucket]):
             raise ValueError("Missing required Firebase environment variables")
@@ -105,7 +108,7 @@ class FirebaseService:
         self.storage_bucket = storage.bucket()
         self.rtdb = db.reference()
         
-    def upload_file(self, file_path: str, destination_blob_name: str) -> Optional[str]:
+    def upload_file_(self, file_path: str, destination_blob_name: str) -> Optional[str]:
         """Upload a file to Firebase Storage"""
         if not self.firebase_enabled:
             logger.warning("Firebase not enabled, skipping file upload")
@@ -131,6 +134,38 @@ class FirebaseService:
             logger.error(f"Failed to upload file {file_path}: {e}")
             return None
     
+
+    def upload_file(self, file_path: str, destination_blob_name: str) -> Optional[str]:
+        """Upload a file to Firebase Storage using Signed URLs (works with UBLA)."""
+        if not self.firebase_enabled:
+            logger.warning("Firebase not enabled, skipping file upload")
+            return None
+
+        try:
+            file_path = Path(file_path)
+            if not file_path.exists():
+                logger.error(f"File not found: {file_path}")
+                return None
+
+            blob = self.storage_bucket.blob(destination_blob_name)
+            blob.upload_from_filename(str(file_path))
+
+            # ❌ REMOVE - UBLA blocks all ACLs
+            # blob.make_public()
+
+            # Generate a signed URL (valid for 7 days)
+            signed_url = blob.generate_signed_url(
+                version="v4",
+                expiration=timedelta(days=7),
+                method="GET"
+            )
+
+            logger.info(f"File uploaded successfully: {signed_url}")
+            return signed_url
+
+        except Exception as e:
+            logger.error(f"Failed to upload file {file_path}: {e}")
+            return None
     def upload_analysis_results(self, task_id: str, results: Dict[str, Any], 
                                output_dir: str) -> Dict[str, Any]:
         """Upload analysis results to Firebase"""
@@ -435,18 +470,32 @@ class FirebaseService:
                 firebase_results['manifest'] = manifest
             
             # Store results in Firestore
-            doc_ref = self.db.collection('analysis_results').document(task_id)
-            doc_ref.set(firebase_results)
+            try:
+                logger.debug(f"Attempting to write to Firestore for task {task_id}")
+                doc_ref = self.db.collection('analysis_results').document(task_id)
+                doc_ref.set(firebase_results)
+                logger.debug("Firestore write successful")
+            except Exception as firestore_error:
+                logger.error(f"Firestore write failed: {firestore_error}")
+                raise
             
             # Store in Realtime Database for real-time access
             if getattr(self, 'rtdb', None):
-                self.rtdb.child('analysis_results').child(task_id).set(firebase_results)
+                try:
+                    logger.debug(f"Attempting to write to Realtime Database for task {task_id}")
+                    self.rtdb.child('analysis_results').child(task_id).set(firebase_results)
+                    logger.debug("Realtime Database write successful")
+                except Exception as rtdb_error:
+                    logger.error(f"Realtime Database write failed: {rtdb_error}")
+                    # Don't fail if RTDB fails, Firestore is primary
             
             logger.info(f"Analysis results uploaded to Firebase for task {task_id}")
             return firebase_results
             
         except Exception as e:
             logger.error(f"Failed to upload analysis results: {e}")
+            import traceback
+            logger.error(f"Traceback: {traceback.format_exc()}")
             return {}
     
     def get_analysis_results(self, task_id: str) -> Optional[Dict[str, Any]]:
