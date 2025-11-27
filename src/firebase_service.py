@@ -98,41 +98,44 @@ class FirebaseService:
         cred = credentials.Certificate(cred_dict)
         
         # Initialize Firebase Admin SDK
+        # firebase_admin.initialize_app(cred, {
+        #     'storageBucket': storage_bucket,
+        #     'databaseURL': database_url
+        # })
         firebase_admin.initialize_app(cred, {
-            'storageBucket': storage_bucket,
-            'databaseURL': database_url
+            'storageBucket': storage_bucket
         })
         
         # Initialize services
         self.db = firestore.client()
         self.storage_bucket = storage.bucket()
-        self.rtdb = db.reference()
+        self.rtdb = None
         
-    def upload_file_(self, file_path: str, destination_blob_name: str) -> Optional[str]:
-        """Upload a file to Firebase Storage"""
-        if not self.firebase_enabled:
-            logger.warning("Firebase not enabled, skipping file upload")
-            return None
+    # def upload_file_(self, file_path: str, destination_blob_name: str) -> Optional[str]:
+    #     """Upload a file to Firebase Storage"""
+    #     if not self.firebase_enabled:
+    #         logger.warning("Firebase not enabled, skipping file upload")
+    #         return None
             
-        try:
-            file_path = Path(file_path)
-            if not file_path.exists():
-                logger.error(f"File not found: {file_path}")
-                return None
+    #     try:
+    #         file_path = Path(file_path)
+    #         if not file_path.exists():
+    #             logger.error(f"File not found: {file_path}")
+    #             return None
                 
-            blob = self.storage_bucket.blob(destination_blob_name)
-            blob.upload_from_filename(str(file_path))
+    #         blob = self.storage_bucket.blob(destination_blob_name)
+    #         blob.upload_from_filename(str(file_path))
             
-            # Make the blob publicly readable
-            blob.make_public()
+    #         # Make the blob publicly readable
+    #         blob.make_public()
             
-            public_url = blob.public_url
-            logger.info(f"File uploaded successfully: {public_url}")
-            return public_url
+    #         public_url = blob.public_url
+    #         logger.info(f"File uploaded successfully: {public_url}")
+    #         return public_url
             
-        except Exception as e:
-            logger.error(f"Failed to upload file {file_path}: {e}")
-            return None
+    #     except Exception as e:
+    #         logger.error(f"Failed to upload file {file_path}: {e}")
+    #         return None
     
 
     def upload_file(self, file_path: str, destination_blob_name: str) -> Optional[str]:
@@ -480,14 +483,14 @@ class FirebaseService:
                 raise
             
             # Store in Realtime Database for real-time access
-            if getattr(self, 'rtdb', None):
-                try:
-                    logger.debug(f"Attempting to write to Realtime Database for task {task_id}")
-                    self.rtdb.child('analysis_results').child(task_id).set(firebase_results)
-                    logger.debug("Realtime Database write successful")
-                except Exception as rtdb_error:
-                    logger.error(f"Realtime Database write failed: {rtdb_error}")
-                    # Don't fail if RTDB fails, Firestore is primary
+            # if getattr(self, 'rtdb', None):
+            #     try:
+            #         logger.debug(f"Attempting to write to Realtime Database for task {task_id}")
+            #         self.rtdb.child('analysis_results').child(task_id).set(firebase_results)
+            #         logger.debug("Realtime Database write successful")
+            #     except Exception as rtdb_error:
+            #         logger.error(f"Realtime Database write failed: {rtdb_error}")
+            #         # Don't fail if RTDB fails, Firestore is primary
             
             logger.info(f"Analysis results uploaded to Firebase for task {task_id}")
             return firebase_results
